@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import Observation
 
+/// Stores the logical resolution, framebuffer dimensions, and refresh rate used to match a mode.
 struct DisplayMode: Codable, Hashable, Identifiable {
     let width: Int
     let height: Int
@@ -33,6 +34,7 @@ struct DisplayMode: Codable, Hashable, Identifiable {
     var pickerLabel: String { "\(summary) · \(framebuffer) pixels" }
 }
 
+/// Associates a named mode with a display UUID across launches and reconnections.
 struct DisplayProfile: Codable, Identifiable {
     var id = UUID()
     let displayID: UUID
@@ -42,6 +44,7 @@ struct DisplayProfile: Codable, Identifiable {
     var isDefault: Bool?
 }
 
+/// Holds the live state of a display, including its current Core Graphics hardware ID.
 struct ConnectedDisplay: Identifiable {
     let id: UUID
     let hardwareID: CGDirectDisplayID
@@ -53,11 +56,13 @@ struct ConnectedDisplay: Identifiable {
 }
 
 extension NSScreen {
+    // Bridge the AppKit screen to the ID used by Core Graphics.
     var displayHardwareID: CGDirectDisplayID? {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 }
 
+/// Shares live display information and locally saved profiles between the menu and Settings.
 @Observable final class DisplayStore {
     private let defaults = UserDefaults.standard
     private let profilesKey = "displayProfiles"
@@ -95,6 +100,7 @@ extension NSScreen {
                 currentMode: current
             )
         }
+        // Capture each display’s original mode once, including displays connected later.
         var updatedProfiles = profiles
         for display in connectedDisplays {
             guard let mode = display.currentMode,
@@ -136,6 +142,7 @@ extension NSScreen {
         try persist(profiles.filter { $0.id != profile.id })
     }
 
+    // Attempt every connected display so one failure does not skip the remaining restores.
     func restoreDefaultModes() -> [String] {
         refreshDisplays()
         let connectedDisplays = displays
@@ -154,6 +161,7 @@ extension NSScreen {
         return failures
     }
 
+    // Resolve the saved mode against the current hardware before starting a transaction.
     func apply(_ profile: DisplayProfile) throws {
         refreshDisplays()
         guard let display = displays.first(where: { $0.id == profile.displayID }) else {
@@ -179,6 +187,7 @@ extension NSScreen {
             CGCancelDisplayConfiguration(configuration)
             throw DisplayError(message: "Could not set the display mode (\(configure.rawValue)).")
         }
+        // Commit the configuration so the selected mode persists until changed or restored.
         let complete = CGCompleteDisplayConfiguration(configuration, .permanently)
         guard complete == .success else {
             throw DisplayError(message: "macOS rejected \(profile.mode.summary) on \(display.name) (Core Graphics error \(complete.rawValue)).")
@@ -200,6 +209,7 @@ extension NSScreen {
 
     private func persist(_ updated: [DisplayProfile]) throws {
         let data = try JSONEncoder().encode(updated)
+        // Publish changes to the UI after writing the encoded profiles to preferences.
         defaults.set(data, forKey: profilesKey)
         profiles = updated
     }
@@ -215,6 +225,7 @@ extension NSScreen {
     private static func desktopModes(for displayID: CGDirectDisplayID) -> [CGDisplayMode] {
         let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
         let modes = CGDisplayCopyAllDisplayModes(displayID, options) as? [CGDisplayMode] ?? []
+        // Core Graphics can list modes that WindowServer will reject for desktop use.
         return modes.filter { $0.isUsableForDesktopGUI() }
     }
 }

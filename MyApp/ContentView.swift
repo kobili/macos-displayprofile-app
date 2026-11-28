@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Shows one settings tab per connected display.
 struct ContentView: View {
     @Bindable var store: DisplayStore
 
@@ -19,6 +20,7 @@ struct ContentView: View {
     }
 }
 
+/// Lists available modes and manages saved profiles for a single display.
 private struct DisplaySettings: View {
     let display: ConnectedDisplay
     let store: DisplayStore
@@ -30,6 +32,7 @@ private struct DisplaySettings: View {
 
     private var profiles: [DisplayProfile] { store.profiles(for: display.id) }
     private var selectedProfile: DisplayProfile? { profiles.first { $0.id == selectedProfileID } }
+    // Start with the selected mode if it is still available, then fall back to the current mode.
     private var newProfileMode: DisplayMode? {
         if let selectedMode, display.modes.contains(selectedMode) { return selectedMode }
         return display.currentMode ?? display.modes.first
@@ -48,6 +51,7 @@ private struct DisplaySettings: View {
                     }
                 }
 
+                // The checkmark follows the hardware state independently of row selection.
                 Table(display.modes, selection: $selectedMode) {
                     TableColumn("Active") { mode in
                         if mode == display.currentMode {
@@ -173,6 +177,7 @@ private struct DisplaySettings: View {
     }
 }
 
+/// Edits a draft so cancelling the sheet leaves the saved profile intact.
 private struct ProfileEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var profile: DisplayProfile
@@ -193,6 +198,7 @@ private struct ProfileEditor: View {
                 TextField("Name", text: $profile.name)
                     .focused($isNameFocused)
                 Picker("Display mode", selection: $profile.mode) {
+                    // Keep an unavailable saved mode visible until the user chooses a replacement.
                     if !modes.contains(profile.mode) {
                         Text("\(profile.mode.pickerLabel) (Unavailable)").tag(profile.mode)
                     }

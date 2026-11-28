@@ -8,6 +8,7 @@ final class MyApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var menuDisplayID: UUID?
 
+    // Run as a menu bar accessory with no Dock icon.
     static func main() {
         let app = NSApplication.shared
         let delegate = MyApp()
@@ -26,10 +27,12 @@ final class MyApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
     }
 
+    // Keep Settings up to date after a display connection or mode change.
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         store.refreshDisplays()
     }
 
+    // Restore the saved modes while the app can still report any failures.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let failures = store.restoreDefaultModes()
         guard !failures.isEmpty else { return .terminateNow }
@@ -66,6 +69,7 @@ final class MyApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let title = available ? profile.name : "\(profile.name) (Unavailable)"
                 let item = NSMenuItem(title: title, action: available ? #selector(applyProfile(_:)) : nil, keyEquivalent: "")
                 item.target = self
+                // Resolve the profile by ID when selected, even if names are shared.
                 item.representedObject = profile.id
                 item.toolTip = profile.mode.summary
                 item.state = profile.mode == display.currentMode ? .on : .off
@@ -98,6 +102,7 @@ final class MyApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    // Reuse one Settings window and select the display that opened the menu.
     @objc private func showSettings() {
         store.refreshDisplays()
         if let menuDisplayID, store.displays.contains(where: { $0.id == menuDisplayID }) {
